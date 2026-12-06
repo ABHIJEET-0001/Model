@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Employee Location Monitor</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f6f8;
+      --card: #fff;
+      --tx: #1b1f24;
+      --mut: #667085;
+      --bd: #e1e4e8;
+      --g: #1a9d5a;
+      --y: #d99a00;
+      --r: #d33b3b;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #14171b;
+        --card: #1d2127;
+        --tx: #e8eaed;
+        --mut: #98a0ab;
+        --bd: #2c323a;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--tx);
+      font: 14px system-ui, sans-serif;
+      padding: 16px;
+    }
+
+    h1 {
+      font-size: 18px;
+      margin: 0 0 2px;
+    }
+
+    h2 {
+      font-size: 14px;
+      margin: 0 0 8px;
+    }
+
+    .mut {
+      color: var(--mut);
+      font-size: 12px;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .card,
+    .box {
+      background: var(--card);
+      border: 1px solid var(--bd);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .num {
+      font-size: 22px;
+      font-weight: 600;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 12px;
+    }
+
+    .grid > div {
+      min-width: 0;
+    }
+
+    @media (max-width: 900px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .box {
+      margin-bottom: 12px;
+    }
+
+    .scroll {
+      overflow: auto;
+      max-height: 380px;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+
+    td,
+    th {
+      padding: 5px 6px;
+      border-bottom: 1px solid var(--bd);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .green {
+      background: var(--g);
+    }
+
+    .yellow {
+      background: var(--y);
+    }
+
+    .red {
+      background: var(--r);
+    }
+
+    input,
+    select,
+    button {
+      font: inherit;
+      padding: 5px 8px;
+      margin: 2px 0;
+      border: 1px solid var(--bd);
+      border-radius: 6px;
+      background: var(--card);
+      color: var(--tx);
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    button.p {
+      background: var(--g);
+      color: #fff;
+      border: 0;
+    }
+
+    button.d {
+      background: var(--r);
+      color: #fff;
+      border: 0;
+    }
+
+    pre {
+      white-space: pre-wrap;
+      font-size: 12px;
+      margin: 6px 0 0;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Employee Location Monitor</h1>
+  <div class="mut">Rule: outside the allowed area for 5+ minutes = Warning. After 2 warnings, the next time = ABSENT. (Demo data, not real employees.)</div>
+  <div class="cards" id="cards"></div>
+  <div class="grid">
+    <div>
+      <div class="box">
+        <h2>Employees</h2>
+        <div class="scroll">
+          <table id="emps"></table>
+        </div>
+        <div class="mut"><span class="dot green"></span> OK &nbsp;<span class="dot yellow"></span> Warning &nbsp;<span class="dot red"></span> Needs manager review. A "-" means no location received yet. Click a row for history.</div>
+      </div>
+      <div class="box">
+        <h2>Employee history <span id="dtitle" class="mut">(click an employee row)</span></h2>
+        <div id="detail" class="mut"></div>
+      </div>
+      <div class="box">
+        <h2>Awaiting manager review</h2>
+        Manager key: <input id="key" value="manager123" size="12">
+        <div id="pending" class="mut">Nothing pending</div>
+      </div>
+    </div>
+    <div>
+      <div class="box">
+        <h2>Test it (simulator)</h2>
+        <select id="emp"></select><br>
+        Distance from pump (m): <input id="dist" type="number" value="20" min="0" style="width:80px"><br>
+        GPS accuracy (m): <input id="acc" type="number" value="8" min="0" style="width:80px"><br>
+        <div class="mut">Simulated time: <b id="clock"></b></div>
+        <button class="p" onclick="send()">Send location</button>
+        <button onclick="adv(2)">+2 min</button>
+        <button onclick="adv(10)">+10 min</button>
+        <button onclick="adv(30)">+30 min</button><br>
+        <button id="demobtn" class="p" onclick="demo()">Demo 1 employee (W1 -> W2 -> Absent)</button><br>
+        <button id="allbtn" class="p" onclick="demoAll()">Demo all 30 (realistic mix)</button>
+        <button class="d" onclick="resetDemo()">Reset demo</button>
+        <pre id="log"></pre>
+        <pre id="out">Nothing sent yet</pre>
+      </div>
+      <div class="box">
+        <h2>CCTV Camera (live / simulated)</h2>
+        Camera: <input id="camid" value="CAM-01" size="8">
+        Confidence: <input id="camconf" type="number" value="0.95" min="0" max="1" step="0.05" style="width:65px"><br>
+        <button class="p" onclick="startCam()">Start Webcam</button>
+        <button onclick="stopCam()">Stop</button>
+        <button onclick="snapCam()">Capture Snapshot</button><br>
+        <button class="p" onclick="sendCam(true)">Seen on camera (OK)</button>
+        <button class="d" onclick="sendCam(false)">Missing from camera</button>
+        <video id="vid" autoplay playsinline muted style="width:100%;max-height:140px;background:#000;border-radius:6px;margin-top:6px;display:none"></video>
+        <canvas id="cvs" width="320" height="180" style="display:none"></canvas>
+        <img id="snapimg" alt="CCTV Snapshot" style="width:100%;max-height:140px;border-radius:6px;margin-top:6px;display:none">
+        <pre id="camout">Camera ready (uses selected employee/all + simulated clock)</pre>
+      </div>
+    </div>
+  </div>
+  <script>
+    let sim = new Date(), emps = [], camStream = null, lastSnap = '';
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const setHtml = (id, h) => { const el = $(id); if (el.innerHTML !== h) el.innerHTML = h; };
+    const iso = d => {
+      const p = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    };
+    const att = a => ({ PRESENT: 'Present', ABSENT: '<b style="color:var(--r)">ABSENT</b>', REVERSED_BY_MANAGER: 'Present (absence reversed)' }[a] || '-');
+    const act = a => ({ none: 'OK', warning: 'Warning given', watching: 'Outside - watching', unreliable_ignored: 'GPS/Cam weak, not counted', too_short: 'Too short, not counted', authorised_break: 'Authorised break', absent: 'Marked ABSENT', flagged_for_review: 'Needs review' }[a] || '-');
+
+    async function api(p, o) {
+      const r = await fetch(p, o);
+      const j = await r.json();
+      if (!r.ok) {
+        const d = Array.isArray(j.detail) ? j.detail.map(x => x.msg || JSON.stringify(x)).join('; ') : (j.detail || 'Error');
+        throw new Error(d);
+      }
+      return j;
+    }
+
+    function adv(m) {
+      sim = new Date(sim.getTime() + m * 60000);
+      $('clock').textContent = sim.toLocaleString();
+    }
+
+    async function refresh() {
+      const s = await api('/dashboard/summary');
+      emps = s.employees;
+      const ab = emps.filter(e => e.attendance === 'ABSENT').length;
+      setHtml('cards', [['Total', s.total], ['Inside', s.inside], ['Outside', s.outside], ['Warning 1', s.warning1], ['Warning 2', s.warning2], ['Absent', ab], ['Awaiting review', s.pending_reviews.length]].map(c => `<div class="card"><div class="mut">${c[0]}</div><div class="num">${c[1]}</div></div>`).join(''));
+      setHtml('emps', '<tbody><tr><th></th><th>Employee</th><th>Pump</th><th>Inside?</th><th>Distance (m)</th><th>Min outside</th><th>Warnings</th><th>Attendance</th><th>Last action</th></tr>' + emps.map(e => `<tr onclick="detail('${e.employee_id}')" style="cursor:pointer"><td><span class="dot ${e.color}"></span></td><td>${e.employee_id}</td><td>${e.pump_id}</td><td>${e.inside === null ? '-' : e.inside ? 'Yes' : 'No'}</td><td>${e.distance ?? '-'}</td><td>${e.minutes ?? '-'}</td><td>${e.warnings}</td><td>${att(e.attendance)}</td><td>${act(e.action)}</td></tr>`).join('') + '</tbody>');
+      if (!$('emp').options.length) {
+        $('emp').innerHTML = '<option value="__ALL__">All employees (all 30)</option>' + emps.map(e => `<option>${e.employee_id}</option>`).join('');
+        $('emp').value = emps[0]?.employee_id || '__ALL__';
+      }
+      setHtml('pending', s.pending_reviews.length ? s.pending_reviews.map(i => `<div style="margin:6px 0"><b>${i.employee_id}</b> ${i.incident_id} - ${i.outcome}<br><span class="mut">Explanation: ${esc(i.explanation || 'none')}</span>${i.has_snapshot ? `<img src="/camera/snapshot/${i.incident_id}" style="max-width:160px;border-radius:4px;display:block;margin:4px 0">` : ''}<br><button class="p" onclick="rev('${i.employee_id}','${i.incident_id}','approve_exception')">Approve exception</button> <button class="d" onclick="rev('${i.employee_id}','${i.incident_id}','uphold')">Uphold</button></div>`).join('') : 'Nothing pending');
+    }
+
+    async function ping(e, d, acc, ts) {
+      const lon = e.pump_lon + d / (111320 * Math.cos(e.pump_lat * Math.PI / 180));
+      return api('/employee/location', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ employee_id: e.employee_id, latitude: e.pump_lat, longitude: lon, gps_accuracy: acc, timestamp: iso(ts) })
+      });
+    }
+
+    async function send() {
+      try {
+        const v = $('emp').value, list = v === '__ALL__' ? emps : emps.filter(x => x.employee_id === v);
+        if (!list.length) return;
+        const d = +$('dist').value, acc = +$('acc').value, res = [];
+        for (const e of list) res.push(await ping(e, d, acc, sim));
+        if (v === '__ALL__') {
+          const cnt = {};
+          for (const x of res) { const m = x.decision.message; cnt[m] = (cnt[m] || 0) + 1; }
+          const msg = Object.entries(cnt).map(([m, n]) => `${n}x ${m}`).join(', ');
+          $('out').textContent = `Sent ${d} m to all ${res.length} employees\nResult: ${msg}`;
+          await refresh();
+          return { decision: { message: msg } };
+        }
+        const r = res[0];
+        $('out').textContent = `Distance ${r.distance_m} m (limit ${r.allowed_radius_m} m), outside ${r.outside_minutes} min\nResult: ${r.decision.message}`;
+        await refresh();
+        return r;
+      } catch (x) {
+        $('out').textContent = x.message;
+      }
+    }
+
+    async function demo() {
+      if (!emps.length) return;
+      if ($('emp').value === '__ALL__') $('emp').value = emps[0].employee_id;
+      $('demobtn').disabled = true;
+      $('allbtn').disabled = true;
+      $('acc').value = 10;
+      const cur = emps.find(x => x.employee_id === $('emp').value);
+      let log = (cur && (cur.warnings > 0 || cur.attendance === 'ABSENT')) ? `Note: ${cur.employee_id} already has ${cur.warnings} warning(s) - click Reset demo first for a clean run.\n` : '';
+      $('log').textContent = log || 'Running...';
+      const steps = [[20, 0], [300, 0], [300, 35], [20, 15], [300, 120], [300, 40], [20, 15], [300, 120], [300, 40]];
+      try {
+        for (const [d, m] of steps) {
+          adv(m);
+          $('dist').value = d;
+          const r = await send();
+          if (!r) break;
+          log += `${d} m, +${m} min -> ${r.decision.message}\n`;
+          $('log').textContent = log;
+          await new Promise(t => setTimeout(t, 400));
+        }
+      } finally {
+        $('demobtn').disabled = false;
+        $('allbtn').disabled = false;
+      }
+    }
+
+    async function demoAll() {
+      if (!emps.length) return;
+      $('demobtn').disabled = true;
+      $('allbtn').disabled = true;
+      $('log').textContent = 'Resetting and simulating all 30 employees...';
+      try {
+        await api('/demo/reset', { method: 'POST', headers: { 'X-Manager-Key': $('key').value } });
+        sim = new Date();
+        adv(0);
+        const t = m => new Date(sim.getTime() + m * 60000);
+        for (let i = 0; i < emps.length; i++) {
+          const e = emps[i];
+          if (i < 22) {
+            await ping(e, 20, 8, sim);
+          } else if (i < 26) {
+            await ping(e, 20, 8, t(-5));
+            await ping(e, 300, 8, t(0));
+            await ping(e, 300, 8, t(10));
+          } else if (i < 28) {
+            for (const [d, m] of [[20, -5], [300, 0], [300, 10], [20, 15], [300, 20], [300, 30]]) await ping(e, d, 8, t(m));
+          } else {
+            for (const [d, m] of [[20, -5], [300, 0], [300, 10], [20, 15], [300, 20], [300, 30], [20, 35], [300, 40], [300, 50]]) await ping(e, d, 8, t(m));
+          }
+        }
+        adv(50);
+        await refresh();
+        $('log').textContent = 'Clean demo ready: 22 Inside, 4 Warning 1, 2 Warning 2, 2 Absent.';
+        $('out').textContent = 'All 30 updated.';
+      } catch (x) {
+        $('log').textContent = x.message;
+      } finally {
+        $('demobtn').disabled = false;
+        $('allbtn').disabled = false;
+      }
+    }
+
+    async function resetDemo() {
+      try {
+        await api('/demo/reset', { method: 'POST', headers: { 'X-Manager-Key': $('key').value } });
+        sim = new Date();
+        adv(0);
+        $('log').textContent = '';
+        $('out').textContent = 'Demo reset';
+        $('camout').textContent = 'Camera ready (uses selected employee/all + simulated clock)';
+        $('detail').textContent = '';
+        $('dtitle').textContent = '(click an employee row)';
+        await refresh();
+      } catch (x) {
+        alert(x.message);
+      }
+    }
+
+    async function detail(id) {
+      $('dtitle').textContent = '(' + id + ')';
+      const [w, a] = await Promise.all([api(`/employee/${id}/warnings`), api(`/employee/${id}/attendance`)]);
+      const row = r => `<tr${r.superseded ? ' style="opacity:.45;text-decoration:line-through"' : ''}><td>${r.date}</td><td>${att(r.status)}</td><td>${esc(r.source)}${r.note ? ' - ' + esc(r.note) : ''}</td></tr>`;
+      $('detail').innerHTML = `<b>Admin: mark attendance</b> (uses the manager key below)<br><input id="adate" type="date" value="${iso(sim).slice(0, 10)}"> <input id="anote" placeholder="Note (optional)" size="18"> <button class="p" onclick="markAtt('${id}','PRESENT')">Mark Present</button> <button class="d" onclick="markAtt('${id}','ABSENT')">Mark Absent</button><br><b>Attendance</b><table><tr><th>Date</th><th>Status</th><th>Source</th></tr>` + (a.records.map(row).join('') || '<tr><td colspan=3>No records</td></tr>') + '</table><b>Warnings</b><table><tr><th>Time</th><th>Level</th><th>Incident</th><th>Status</th></tr>' + (w.warnings.map(r => `<tr><td>${r.timestamp}</td><td>${r.level}</td><td>${r.incident_id}</td><td>${r.status}</td></tr>`).join('') || '<tr><td colspan=4>No warnings</td></tr>') + '</table>';
+    }
+
+    async function markAtt(id, status) {
+      if (!$('adate').value) { alert('Please pick a date first'); return; }
+      try {
+        await api(`/employee/${id}/attendance`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Manager-Key': $('key').value },
+          body: JSON.stringify({ date: $('adate').value, status, manager_id: 'Admin', note: $('anote').value })
+        });
+        await refresh();
+        detail(id);
+      } catch (x) {
+        alert(x.message);
+      }
+    }
+
+    async function rev(emp, inc, dec) {
+      try {
+        await api(`/employee/${emp}/review`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Manager-Key': $('key').value },
+          body: JSON.stringify({ incident_id: inc, manager_id: 'Manager', decision: dec })
+        });
+        refresh();
+      } catch (x) {
+        alert(x.message);
+      }
+    }
+
+    async function startCam() {
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        $('vid').srcObject = camStream;
+        $('vid').style.display = 'block';
+        $('camout').textContent = 'Webcam started';
+      } catch (x) {
+        $('camout').textContent = 'No webcam available - simulated CCTV snapshot mode active';
+      }
+    }
+
+    function stopCam() {
+      if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+      $('vid').srcObject = null;
+      $('vid').style.display = 'none';
+      $('camout').textContent = 'Camera stopped';
+    }
+
+    function snapCam() {
+      const c = $('cvs'), ctx = c.getContext('2d'), v = $('vid');
+      if (camStream && v.videoWidth) {
+        ctx.drawImage(v, 0, 0, c.width, c.height);
+      } else {
+        ctx.fillStyle = '#111';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillStyle = '#1a9d5a';
+        ctx.font = '14px monospace';
+        ctx.fillText(`CCTV ${$('camid').value}  ${iso(sim)}`, 12, 28);
+        ctx.fillStyle = '#ccc';
+        ctx.fillText(`Target: ${$('emp').value}`, 12, 56);
+        ctx.fillText('PUMP ZONE SNAPSHOT', 12, 84);
+      }
+      lastSnap = c.toDataURL('image/jpeg', 0.6);
+      $('snapimg').src = lastSnap;
+      $('snapimg').style.display = 'block';
+      return lastSnap;
+    }
+
+    async function sendCam(detected) {
+      try {
+        const v = $('emp').value, list = v === '__ALL__' ? emps : emps.filter(x => x.employee_id === v);
+        if (!list.length) return;
+        const snap = detected ? null : (lastSnap || snapCam()), conf = +$('camconf').value, res = [];
+        for (const e of list) {
+          res.push(await api('/employee/camera', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ employee_id: e.employee_id, camera_id: $('camid').value || 'CAM-01', person_detected: detected, confidence: conf, timestamp: iso(sim), snapshot: snap })
+          }));
+        }
+        if (v === '__ALL__') {
+          const cnt = {};
+          for (const x of res) { const m = x.decision.message; cnt[m] = (cnt[m] || 0) + 1; }
+          $('camout').textContent = `Camera (${detected ? 'Seen' : 'Missing'}) sent for all ${res.length} employees\nResult: ${Object.entries(cnt).map(([m, n]) => `${n}x ${m}`).join(', ')}`;
+        } else {
+          $('camout').textContent = `Camera ${res[0].camera_id}: ${detected ? 'Seen' : 'Missing'} (${res[0].outside_minutes} min)\nResult: ${res[0].decision.message}`;
+        }
+        await refresh();
+      } catch (x) {
+        $('camout').textContent = x.message;
+      }
+    }
+
+    adv(0);
+    refresh();
+    setInterval(refresh, 5000);
+  </script>
+</body>
+
+</html>
