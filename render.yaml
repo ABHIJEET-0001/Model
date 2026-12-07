@@ -1,0 +1,72 @@
+services:
+  - type: web
+    name: fuelflux-monitoring
+    runtime: python
+    rootDir: petrol-pump-employee-ml
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: USE_ML
+        value: "0"
+
+  - type: web
+    name: fuelflux-backend
+    runtime: python
+    rootDir: fuelflux_backendAnkit-main
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: ENVIRONMENT
+        value: production
+      - key: ENABLE_DEV_SEED
+        value: "false"
+      - key: ALLOW_MOCK_PAYMENTS
+        value: "false"
+      - key: MONITORING_TIMEOUT_SECONDS
+        value: "3.0"
+      - key: MONITORING_SERVICE_URL
+        sync: false
+      - key: MONGODB_URL
+        sync: false
+      - key: MONGODB_DB_NAME
+        value: fuelflux
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: PRIVATE_STOCK_REGISTER_DIR
+        value: /tmp/fuelflux_stock_register
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM_EMAIL
+        sync: false
+
+  - type: web
+    name: fuelflux-web
+    runtime: node
+    rootDir: fuelflux_web-2-main
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "20.18.0"
+      - key: NEXT_PUBLIC_API_URL
+        sync: false
+      - key: NEXT_PUBLIC_BACKEND_URL
+        sync: false

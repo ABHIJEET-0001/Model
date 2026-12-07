@@ -1,0 +1,25 @@
+{
+  "name": "fuelflux-cng-hydrotest-verification",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CNG vehicle number-plate scanning and hydrotest record verification demo",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node scripts/seed-demo.js",
+    "test": "node --test tests/*.test.js",
+    "test:python": "node -e \"const cp = require('child_process'), cfg = require('./src/config'); const res = cp.spawnSync(cfg.pythonExecutable, ['-m', 'unittest', 'discover', '-s', 'cv_worker/tests'], { stdio: 'inherit' }); process.exit(res.status || 0);\"",
+    "check": "node --check src/server.js && node --check src/app.js && node --check src/domain.js && node --check src/scanner.js && node --check src/services/verification.js && node --check public/js/app.js && node --check scripts/seed-demo.js && npm test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "mongodb": "^6.17.0",
+    "multer": "^2.0.2"
+  }
+}
